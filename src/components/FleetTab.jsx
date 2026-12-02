@@ -162,6 +162,13 @@ export default function FleetTab({
             className="accent-amber-500 w-4 h-4"
           />
         </label>
+
+        <div className="pt-1 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-500">
+          <span>대항해시대 항해 시뮬레이터</span>
+          <span className="font-bold text-slate-400">
+            v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0'}
+          </span>
+        </div>
       </section>
     </div>
   );

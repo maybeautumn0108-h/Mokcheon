@@ -377,8 +377,11 @@ export default function LobbyView({
           )}
         </div>
 
-        <footer className="text-center text-[11px] text-slate-500 pt-4">
-          동시 턴 진행 모드: 매 턴 모든 선단이 턴을 마쳐야 다음 턴으로 넘어갑니다.
+        <footer className="text-center text-[11px] text-slate-500 pt-4 space-y-0.5">
+          <div>동시 턴 진행 모드: 매 턴 모든 선단이 턴을 마쳐야 다음 턴으로 넘어갑니다.</div>
+          <div className="text-[10px] text-slate-600 font-semibold">
+            Age of Sail Simulator v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.0.0'}
+          </div>
         </footer>
       </div>
     </div>
