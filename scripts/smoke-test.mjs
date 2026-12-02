@@ -228,8 +228,18 @@ async function main() {
     proc.kill();
     if (server) server.close();
     await sleep(300);
-    if (tempDist) fs.rmSync(tempDist, { recursive: true, force: true });
-    fs.rmSync(profileDir, { recursive: true, force: true });
+    if (tempDist) {
+      try {
+        fs.rmSync(tempDist, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      } catch {
+        // Ignore transient Windows file-handle lock on temp dir
+      }
+    }
+    try {
+      fs.rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch {
+      // Ignore transient Windows file-handle lock on Chrome profile dir
+    }
   }
 }
 
