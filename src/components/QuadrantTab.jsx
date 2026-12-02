@@ -44,6 +44,7 @@ const REMEASURE_FOOD_COST = 5;
 export default function QuadrantTab({
   lat,
   currentTurn,
+  maxTurns = 30,
   weatherId = 'clear',
   food = 0,
   isLocked = false,
@@ -663,14 +664,14 @@ export default function QuadrantTab({
         </p>
       </section>
 
-      {/* 30-Turn Solar Declination Reference Table */}
+      {/* Mission-matched Solar Declination Reference Table */}
       <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5">
         <h3 className="text-xs font-bold text-slate-200 flex items-center gap-1.5 mb-2.5">
           <Eye className="w-4 h-4 text-amber-400" />
-          30턴 태양 적위(δ) 보정표
+          {maxTurns}턴 태양 적위(δ) 보정표
         </h3>
         <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-          {TURN_CALENDAR.map((item) => {
+          {TURN_CALENDAR.slice(0, maxTurns).map((item) => {
             const isCurrent = item.turn === currentTurn;
             return (
               <div

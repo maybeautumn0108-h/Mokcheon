@@ -7,10 +7,9 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
+import { TEACHER_PIN } from '../config/constants.js';
 
-const TEACHER_PIN = (import.meta.env?.VITE_TEACHER_PIN || '1492').trim();
-
-export default function FleetTab({
+export default function SettingsTab({
   roomCode,
   roomMeta,
   playMode,

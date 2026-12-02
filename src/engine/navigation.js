@@ -13,7 +13,7 @@ import {
   RESUPPLY_COST,
   getPortById,
 } from '../data/ports.js';
-import { MAX_TURNS, getTurnInfo } from '../data/calendar.js';
+import { getTurnInfo } from '../data/calendar.js';
 import { evaluateWind, normalizeDeg } from '../data/windZones.js';
 import { getPolarZone, rollWeather } from '../data/weather.js';
 import { evaluateMissionProgress, getMissionById } from '../data/missions.js';
@@ -25,8 +25,12 @@ export const SPOILAGE_THRESHOLD_TURNS = 8;
 export const INITIAL_FOOD = 140;
 export const MAX_FOOD = 140;
 export const NORMAL_SAIL_FOOD_COST = 10;
-export const FULL_SAIL_FOOD_COST = 15;
 export const POSITION_CHECK_INTERVAL_TURNS = 3;
+export const MAX_LOGS = 15;
+
+export function prependLogs(entries, existingLogs = []) {
+  return [...entries, ...(existingLogs || [])].slice(0, MAX_LOGS);
+}
 
 const NATIVE_GOOD_EVENTS = [
   {
@@ -118,7 +122,6 @@ export function createInitialGameState(missionId = 'mission_1') {
     lat: LISBON_COORDS.lat,
     lon: LISBON_COORDS.lon,
     headingDeg: 205, // SSW initial course toward Canaries/Atlantic
-    isFullSail: false,
     food: startFood,
     hull: 100,
     gold: 500,
@@ -167,19 +170,9 @@ export function computePlannedMove(state) {
     state.lat,
     state.lon,
     state.turn,
-    state.isFullSail,
   );
 
-  let rawMoveCm = windEval.moveCm;
-  if (mission.strictWindFullSail && state.isFullSail) {
-    if (windEval.isDoldrums || windEval.windClass.id === 'headwind') {
-      rawMoveCm = windEval.baseCm;
-    } else if (windEval.windClass.id === 'calm') {
-      rawMoveCm = windEval.baseCm + 0.4;
-    }
-  }
-
-  let effectiveDeg = (rawMoveCm + (state.nextTurnBonusCm || 0)) * 10 * moveScale;
+  let effectiveDeg = (windEval.moveCm + (state.nextTurnBonusCm || 0)) * 10 * moveScale;
   if (typeof state.nextTurnMaxCm === 'number') {
     effectiveDeg = Math.min(effectiveDeg, state.nextTurnMaxCm * 10 * moveScale);
   }
@@ -190,9 +183,6 @@ export function computePlannedMove(state) {
   effectiveDeg = Math.max(minDeg, Number(effectiveDeg.toFixed(1)));
   const effectiveCm = Number((effectiveDeg / degPerCm).toFixed(1));
   const normalFoodCost = mission.foodCostPerTurn ?? NORMAL_SAIL_FOOD_COST;
-  const fullSailFoodCost =
-    mission.fullSailFoodCostPerTurn ??
-    (mission.foodCostPerTurn ? normalFoodCost + 5 : FULL_SAIL_FOOD_COST);
 
   return {
     ...windEval,
@@ -201,7 +191,6 @@ export function computePlannedMove(state) {
     effectiveCm,
     effectiveDeg,
     normalFoodCost,
-    fullSailFoodCost,
   };
 }
 
@@ -827,9 +816,7 @@ export function executeSailTurn(state, rng = Math.random) {
   const nextTurnsWithoutPort = state.turnsWithoutPort + 1;
   const nextIsSpoiled = nextTurnsWithoutPort >= SPOILAGE_THRESHOLD_TURNS;
 
-  const baseFoodCost = state.isFullSail
-    ? planned.fullSailFoodCost
-    : planned.normalFoodCost;
+  const baseFoodCost = planned.normalFoodCost;
   const foodCost = Math.round(baseFoodCost * (nextIsSpoiled ? 1.5 : 1.0));
   const afterSailFood = Math.max(0, state.food - foodCost);
 
@@ -930,9 +917,7 @@ export function executeSailTurn(state, rng = Math.random) {
           .join(' → ')
       : `방위 ${String(moveResult.coastalGuided ? moveResult.coastalHeadingDeg : planned.headingDeg).padStart(3, '0')}°`;
 
-  const logDetail = `${segmentsSummary} · ${planned.windClass.label}${
-    state.isFullSail ? '(전속)' : ''
-  } · 식량 -${foodCost}${blockedText}${polarText}`;
+  const logDetail = `${segmentsSummary} · ${planned.windClass.label} · 식량 -${foodCost}${blockedText}${polarText}`;
 
   const extraLogs = [];
   if (nativeEncounter?.met) {
@@ -978,17 +963,19 @@ export function executeSailTurn(state, rng = Math.random) {
     weatherId: rollWeather(moveResult.endLat, rng),
     status: nextStatus,
     trail: [...state.trail, ...nextTrailPoints],
-    logs: [
-      ...extraLogs,
-      {
-        turn: state.turn,
-        dateLabel: turnInfo.label,
-        type: moveResult.collided && !moveResult.coastalGuided ? 'collision' : 'sail',
-        title: logTitle,
-        detail: logDetail,
-      },
-      ...state.logs,
-    ],
+    logs: prependLogs(
+      [
+        ...extraLogs,
+        {
+          turn: state.turn,
+          dateLabel: turnInfo.label,
+          type: moveResult.collided && !moveResult.coastalGuided ? 'collision' : 'sail',
+          title: logTitle,
+          detail: logDetail,
+        },
+      ],
+      state.logs,
+    ),
   };
 
   const outcome = {
@@ -1048,16 +1035,18 @@ export function holdPositionTurn(state) {
     nextTurnMaxCm: null,
     weatherId: rollWeather(state.lat),
     status: nextStatus,
-    logs: [
-      {
-        turn: state.turn,
-        dateLabel: turnInfo.label,
-        type: 'sail',
-        title: `제${state.turn}턴 현 해역 정박·대기`,
-        detail: `이동 없이 주변 상황을 주시했습니다. (식량·식수 -${foodCost})`,
-      },
-      ...state.logs,
-    ],
+    logs: prependLogs(
+      [
+        {
+          turn: state.turn,
+          dateLabel: turnInfo.label,
+          type: 'sail',
+          title: `제${state.turn}턴 현 해역 정박·대기`,
+          detail: `이동 없이 주변 상황을 주시했습니다. (식량·식수 -${foodCost})`,
+        },
+      ],
+      state.logs,
+    ),
   };
 }
 
@@ -1091,16 +1080,18 @@ export function applySituationCardToState(state, card) {
     completedTurn: nextStatus === 'active' ? state.completedTurn : resolvedTurn,
     turnStep: nextStatus === 'active' ? 'activity' : 'done',
     status: nextStatus,
-    logs: [
-      {
-        turn: resolvedTurn,
-        dateLabel: turnInfo.label,
-        type: 'card',
-        title: `상황 카드: ${card.title}`,
-        detail: detailParts.join(' · '),
-      },
-      ...state.logs,
-    ],
+    logs: prependLogs(
+      [
+        {
+          turn: resolvedTurn,
+          dateLabel: turnInfo.label,
+          type: 'card',
+          title: `상황 카드: ${card.title}`,
+          detail: detailParts.join(' · '),
+        },
+      ],
+      state.logs,
+    ),
   };
 
   return { nextState, hintText: cardHint || null };
@@ -1144,16 +1135,18 @@ export function enterPortInActivity(state) {
     cardCompletedTurn: Math.max(state.cardCompletedTurn || 0, resolvedTurn),
     turnStep: isReturningHome ? 'done' : state.turnStep,
     status: isReturningHome ? 'returned' : state.status,
-    logs: [
-      {
-        turn: resolvedTurn,
-        dateLabel: turnInfo.label,
-        type: 'dock',
-        title: `${port.name} 기항지 입항`,
-        detail: `${port.region} 입항 완료 (식수 부패 해제${port.specialty ? ` · 특산품: ${port.specialty}` : ''})`,
-      },
-      ...state.logs,
-    ],
+    logs: prependLogs(
+      [
+        {
+          turn: resolvedTurn,
+          dateLabel: turnInfo.label,
+          type: 'dock',
+          title: `${port.name} 기항지 입항`,
+          detail: `${port.region} 입항 완료 (식수 부패 해제${port.specialty ? ` · 특산품: ${port.specialty}` : ''})`,
+        },
+      ],
+      state.logs,
+    ),
   };
 
   return { nextState, dockedPort: port };
@@ -1179,56 +1172,7 @@ export function finishActivityTurn(state) {
 }
 
 /**
- * Dock at nearby port (consumes 1 turn, clears water spoilage, enables port shop).
- */
-export function executeDockTurn(state) {
-  if (state.status !== 'active') return { nextState: state, dockedPort: null };
-  const port = findNearbyPort(state.lat, state.lon, state.missionId);
-  if (!port) return { nextState: state, dockedPort: null };
-
-  const turnInfo = getTurnInfo(state.turn);
-  const nextTurn = state.turn + 1;
-  const missionMaxTurns = getMissionById(state.missionId).maxTurns;
-  const nextStatus =
-    state.hasDepartedLisbon && port.id === 'lisbon'
-      ? 'returned'
-      : state.turn >= missionMaxTurns
-        ? 'timeup'
-        : 'active';
-
-  const visitedPorts = state.visitedPorts.includes(port.id)
-    ? state.visitedPorts
-    : [...state.visitedPorts, port.id];
-
-  const nextState = {
-    ...state,
-    turn: nextStatus === 'active' ? nextTurn : state.turn,
-    cardCompletedTurn: state.turn,
-    completedTurn: state.turn,
-    turnsWithoutPort: 0,
-    isSpoiled: false,
-    isDocked: true,
-    currentPortId: port.id,
-    visitedPorts,
-    weatherId: rollWeather(state.lat),
-    status: nextStatus,
-    logs: [
-      {
-        turn: state.turn,
-        dateLabel: turnInfo.label,
-        type: 'dock',
-        title: `${port.name} 기항지 정박`,
-        detail: `${port.region} 정박 완료 (식수 부패 위험 초기화${port.specialty ? ` · 특산품: ${port.specialty}` : ''})`,
-      },
-      ...state.logs,
-    ],
-  };
-
-  return { nextState, dockedPort: port };
-}
-
-/**
- * Port Shop: Resupply Food & Water to 100 for 60 G (clears spoilage).
+ * Port Shop: Resupply Food & Water to MAX_FOOD for 60 G (clears spoilage).
  */
 export function buySupplies(state) {
   if (!state.isDocked || state.gold < RESUPPLY_COST) return state;
@@ -1239,16 +1183,18 @@ export function buySupplies(state) {
     food: MAX_FOOD,
     turnsWithoutPort: 0,
     isSpoiled: false,
-    logs: [
-      {
-        turn: state.turn,
-        dateLabel: turnInfo.label,
-        type: 'trade',
-        title: `식량·식수 완충 (-${RESUPPLY_COST} G)`,
-        detail: `식량·식수 ${MAX_FOOD} 회복 및 식수 부패 해제`,
-      },
-      ...state.logs,
-    ],
+    logs: prependLogs(
+      [
+        {
+          turn: state.turn,
+          dateLabel: turnInfo.label,
+          type: 'trade',
+          title: `식량·식수 완충 (-${RESUPPLY_COST} G)`,
+          detail: `식량·식수 ${MAX_FOOD} 회복 및 식수 부패 해제`,
+        },
+      ],
+      state.logs,
+    ),
   };
 }
 
@@ -1264,16 +1210,18 @@ export function repairHull(state) {
     ...state,
     gold: state.gold - REPAIR_COST,
     hull: nextHull,
-    logs: [
-      {
-        turn: state.turn,
-        dateLabel: turnInfo.label,
-        type: 'trade',
-        title: `선체 수리 (-${REPAIR_COST} G)`,
-        detail: `선체 내구도 +${gained} 회복 (현재 ${nextHull})`,
-      },
-      ...state.logs,
-    ],
+    logs: prependLogs(
+      [
+        {
+          turn: state.turn,
+          dateLabel: turnInfo.label,
+          type: 'trade',
+          title: `선체 수리 (-${REPAIR_COST} G)`,
+          detail: `선체 내구도 +${gained} 회복 (현재 ${nextHull})`,
+        },
+      ],
+      state.logs,
+    ),
   };
 }
 
@@ -1300,18 +1248,20 @@ export function buySpecialty(state) {
     ...state,
     gold: state.gold - port.buyPrice,
     cargo: [...state.cargo, newItem],
-    logs: [
-      {
-        turn: state.turn,
-        dateLabel: turnInfo.label,
-        type: 'trade',
-        title: `특산품 매입: ${port.specialty} (-${port.buyPrice} G)`,
-        detail: `${port.name}에서 매입 · 리스본 귀항 시 ${port.multiplier}배(${Math.round(
-          port.buyPrice * port.multiplier,
-        )} G) 정산`,
-      },
-      ...state.logs,
-    ],
+    logs: prependLogs(
+      [
+        {
+          turn: state.turn,
+          dateLabel: turnInfo.label,
+          type: 'trade',
+          title: `특산품 매입: ${port.specialty} (-${port.buyPrice} G)`,
+          detail: `${port.name}에서 매입 · 리스본 귀항 시 ${port.multiplier}배(${Math.round(
+            port.buyPrice * port.multiplier,
+          )} G) 정산`,
+        },
+      ],
+      state.logs,
+    ),
   };
 }
 
@@ -1327,16 +1277,18 @@ export function sellCargoItem(state, index) {
     ...state,
     gold: state.gold + item.buyPrice,
     cargo: nextCargo,
-    logs: [
-      {
-        turn: state.turn,
-        dateLabel: turnInfo.label,
-        type: 'trade',
-        title: `화물 처분: ${item.name} (+${item.buyPrice} G)`,
-        detail: '기항지 상인에게 매입 원가로 처분하여 자금을 확보했습니다.',
-      },
-      ...state.logs,
-    ],
+    logs: prependLogs(
+      [
+        {
+          turn: state.turn,
+          dateLabel: turnInfo.label,
+          type: 'trade',
+          title: `화물 처분: ${item.name} (+${item.buyPrice} G)`,
+          detail: '기항지 상인에게 매입 원가로 처분하여 자금을 확보했습니다.',
+        },
+      ],
+      state.logs,
+    ),
   };
 }
 

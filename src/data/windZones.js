@@ -124,7 +124,7 @@ export function getLocalWind(lat, lon, turn = 1) {
 /**
  * Evaluate ship heading against local wind.
  */
-export function evaluateWind(headingDeg, lat, lon, turn = 1, isFullSail = false) {
+export function evaluateWind(headingDeg, lat, lon, turn = 1) {
   const wind = getLocalWind(lat, lon, turn);
   const normalizedHeading = normalizeDeg(headingDeg);
   const diff = smallestAngleDiff(normalizedHeading, wind.windToDeg);
@@ -142,7 +142,7 @@ export function evaluateWind(headingDeg, lat, lon, turn = 1, isFullSail = false)
     windClass = WIND_CLASSES.HEADWIND;
   }
 
-  const moveCm = windClass.baseCm + (isFullSail ? 1.0 : 0);
+  const moveCm = windClass.baseCm;
   const moveDeg = moveCm * 10; // B4 1:1 scale: 1.0 cm = 10°
 
   return {
@@ -153,6 +153,5 @@ export function evaluateWind(headingDeg, lat, lon, turn = 1, isFullSail = false)
     baseCm: windClass.baseCm,
     moveCm,
     moveDeg,
-    isFullSail,
   };
 }

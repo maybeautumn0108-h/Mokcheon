@@ -1,5 +1,5 @@
 import { PORTS, REPAIR_COST, RESUPPLY_COST, getPortById } from '../data/ports.js';
-import { getMissionById, evaluateMissionProgress } from '../data/missions.js';
+import { evaluateMissionProgress } from '../data/missions.js';
 import { drawThreeSituationCards } from '../data/situationCards.js';
 import { normalizeDeg, smallestAngleDiff } from '../data/windZones.js';
 import { shortestLonDelta } from '../data/worldCoastlines.js';
@@ -301,7 +301,6 @@ export function chooseAiSailDecision(
     }
     return {
       headingDeg: heading,
-      isFullSail: false,
       waypointIndex,
     };
   }
@@ -320,7 +319,6 @@ export function chooseAiSailDecision(
     }
     return {
       headingDeg: heading,
-      isFullSail: false,
       waypointIndex,
     };
   }
@@ -351,10 +349,10 @@ export function chooseAiSailDecision(
 
     for (const offset of [0, -25, 25, -50, 50, -80, 80, 120, -120]) {
       const h = normalizeDeg(directBearing + offset);
-      const cand = { ...state, headingDeg: h, isFullSail: false };
+      const cand = { ...state, headingDeg: h };
       const planned = computePlannedMove(cand);
       const move = resolveMovement(state.lat, state.lon, h, planned.effectiveDeg);
-      const dockedHere = findNearbyPort(move.endLat, move.endLon);
+      const dockedHere = findNearbyPort(move.endLat, move.endLon, missionId);
       const nextDist = b4EuclideanDeg(move.endLat, move.endLon, navTarget.lat, navTarget.lon);
       let score = -nextDist;
       if (move.actualDeg < 1.5 && !(navTarget.portId && dockedHere?.id === navTarget.portId)) {
@@ -371,7 +369,6 @@ export function chooseAiSailDecision(
 
     return {
       headingDeg: bestHeading,
-      isFullSail: false,
       waypointIndex: idx,
     };
   }
@@ -381,10 +378,10 @@ export function chooseAiSailDecision(
   let bestHeading = directBearing;
 
   for (let h = 0; h < 360; h += 10) {
-    const cand = { ...state, headingDeg: h, isFullSail: false };
+    const cand = { ...state, headingDeg: h };
     const planned = computePlannedMove(cand);
     const move = resolveMovement(state.lat, state.lon, h, planned.effectiveDeg);
-    const dockedHere = findNearbyPort(move.endLat, move.endLon);
+    const dockedHere = findNearbyPort(move.endLat, move.endLon, missionId);
     const distAfter = b4EuclideanDeg(move.endLat, move.endLon, navTarget.lat, navTarget.lon);
     const intendedDock = Boolean(navTarget.portId && dockedHere?.id === navTarget.portId);
 
@@ -413,7 +410,6 @@ export function chooseAiSailDecision(
 
   return {
     headingDeg: bestHeading,
-    isFullSail: false,
     waypointIndex: idx,
   };
 }
@@ -487,7 +483,6 @@ export function runAiSailAndCardStep(aiFleet, roomTurn, roomMissionId, rng = Mat
   state = {
     ...state,
     headingDeg: decision.headingDeg,
-    isFullSail: decision.isFullSail,
   };
 
   const sailResult = executeSailTurn(state, rng);
@@ -692,7 +687,7 @@ export function runAiActivityStep(
   }
 
   // 1) Port Docking, Resupply & Specialty Purchase
-  const nearbyPort = findNearbyPort(state.lat, state.lon);
+  const nearbyPort = findNearbyPort(state.lat, state.lon, missionId);
   if (nearbyPort && !state.isDocked) {
     const isGoal =
       (missionId === 'mission_1' && nearbyPort.id === 'maluku') ||

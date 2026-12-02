@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, Compass, Flag, LogOut, RotateCcw, Skull, Trophy } from 'lucide-react';
+import { Award, Compass, LogOut, RotateCcw, Skull, Trophy } from 'lucide-react';
 
 function getGradeBadgeClasses(grade) {
   switch (grade) {

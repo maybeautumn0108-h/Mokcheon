@@ -24,8 +24,8 @@ import TurnTransitionOverlay from './components/TurnTransitionOverlay.jsx';
 
 const SettlementModal = lazy(() => import('./components/SettlementModal.jsx'));
 const QuadrantTab = lazy(() => import('./components/QuadrantTab.jsx'));
-const TradeLogTab = lazy(() => import('./components/TradeLogTab.jsx'));
-const FleetTab = lazy(() => import('./components/FleetTab.jsx'));
+const TradeShopTab = lazy(() => import('./components/TradeShopTab.jsx'));
+const SettingsTab = lazy(() => import('./components/SettingsTab.jsx'));
 const TeacherModeView = lazy(() => import('./components/TeacherModeView.jsx'));
 const InteractionModal = lazy(() => import('./components/InteractionModal.jsx'));
 const MissionBriefingModal = lazy(() => import('./components/MissionBriefingModal.jsx'));
@@ -50,6 +50,7 @@ import {
   getNearbyFleets,
   holdPositionTurn,
   isDirectionImmediatelyBlocked,
+  prependLogs,
   repairHull,
   sellCargoItem,
 } from './engine/navigation.js';
@@ -961,7 +962,7 @@ export default function App() {
   );
 
   const windEval = useMemo(
-    () => computePlannedMove({ ...gameState, isFullSail: false }),
+    () => computePlannedMove(gameState),
     [gameState],
   );
 
@@ -1405,45 +1406,6 @@ export default function App() {
     }
   };
 
-  const handleResetToWaiting = async () => {
-    if (isSupabaseConfigured) {
-      await clearRoomInSupabase(cleanRoom);
-      const updated = await updateRoomInSupabase(cleanRoom, {
-        phase: 'waiting',
-        currentTurn: 1,
-        turnPhase: 'sail_card',
-      });
-      if (updated) setRoomMeta(updated);
-      setRoomPeersMap({});
-      setInteractions([]);
-    } else {
-      clearRoomSnapshot(cleanRoom);
-      saveLocalInteractions(cleanRoom, []);
-      const nextMeta = saveLocalRoomMeta(cleanRoom, {
-        ...roomMeta,
-        phase: 'waiting',
-        currentTurn: 1,
-        turnPhase: 'sail_card',
-      });
-      setRoomPeersMap({});
-      setInteractions([]);
-      setRoomMeta(nextMeta);
-      channelRef.current?.postMessage({ type: 'CLEAR_ROOM' });
-      channelRef.current?.postMessage({ type: 'SYNC_ROOM' });
-    }
-  };
-
-  const handleClearRoom = async () => {
-    if (isSupabaseConfigured) {
-      await clearRoomInSupabase(cleanRoom);
-    }
-    clearRoomSnapshot(cleanRoom);
-    saveLocalInteractions(cleanRoom, []);
-    setRoomPeersMap({});
-    setInteractions([]);
-    channelRef.current?.postMessage({ type: 'CLEAR_ROOM' });
-  };
-
   const handleReset = () => {
     if (sailTimerRef.current) clearTimeout(sailTimerRef.current);
     setIsSailing(false);
@@ -1465,6 +1427,17 @@ export default function App() {
     }
   };
 
+  const openEndGameModal = (nextState) => {
+    if (
+      nextState.status === 'returned' &&
+      evaluateMissionProgress(nextState, nextState.missionId).goalAchieved
+    ) {
+      setShowSuccessTribute(true);
+    } else {
+      setShowSettlement(true);
+    }
+  };
+
   // Step 1: Sail or Hold Position
   const handleSail = () => {
     if (!canSail) return;
@@ -1474,7 +1447,7 @@ export default function App() {
     setIsSailing(true);
     sailTimerRef.current = setTimeout(() => {
       setGameState((prev) => {
-        const { nextState, outcome } = executeSailTurn({ ...prev, isFullSail: false });
+        const { nextState, outcome } = executeSailTurn(prev);
         setTurnOutcome(outcome);
         return nextState;
       });
@@ -1490,23 +1463,12 @@ export default function App() {
     setGameState((prev) => {
       const next = holdPositionTurn(prev);
       if (next.status !== 'active') {
-        setShowSettlement(true);
+        openEndGameModal(next);
       } else {
         setDrawnCards(drawThreeSituationCards());
       }
       return next;
     });
-  };
-
-  const openEndGameModal = (nextState) => {
-    if (
-      nextState.status === 'returned' &&
-      evaluateMissionProgress(nextState, nextState.missionId).goalAchieved
-    ) {
-      setShowSuccessTribute(true);
-    } else {
-      setShowSettlement(true);
-    }
   };
 
   const handleCloseTurnModal = () => {
@@ -1596,7 +1558,7 @@ export default function App() {
     setGameState((prev) => {
       const next = finishActivityTurn(prev);
       if (next.status !== 'active') {
-        setShowSettlement(true);
+        openEndGameModal(next);
       } else if (playMode === 'solo') {
         triggerTurnTransition(next.turn);
       }
@@ -1823,16 +1785,18 @@ export default function App() {
       ...prev,
       quadrantLockedTurn: activeObsTurn,
       quadrantLastRecord: record,
-      logs: [
-        {
-          turn: activeObsTurn,
-          dateLabel: turnInfo.label,
-          type: 'obs',
-          title,
-          detail,
-        },
-        ...prev.logs,
-      ],
+      logs: prependLogs(
+        [
+          {
+            turn: activeObsTurn,
+            dateLabel: turnInfo.label,
+            type: 'obs',
+            title,
+            detail,
+          },
+        ],
+        prev.logs,
+      ),
     }));
   };
 
@@ -2265,6 +2229,7 @@ export default function App() {
               <QuadrantTab
                 lat={gameState.lat}
                 currentTurn={displayTurn}
+                maxTurns={getMissionById(gameState.missionId).maxTurns}
                 weatherId={gameState.weatherId}
                 food={gameState.food}
                 isLocked={
@@ -2278,7 +2243,7 @@ export default function App() {
             )}
 
             {activeTab === 'log' && (
-              <TradeLogTab
+              <TradeShopTab
                 state={gameState}
                 onBuySupplies={() => setGameState((prev) => buySupplies(prev))}
                 onRepairHull={() => setGameState((prev) => repairHull(prev))}
@@ -2288,7 +2253,7 @@ export default function App() {
             )}
 
             {activeTab === 'fleet' && (
-              <FleetTab
+              <SettingsTab
                 roomCode={roomCode}
                 roomMeta={roomMeta}
                 playMode={playMode}
@@ -2297,9 +2262,6 @@ export default function App() {
                 onChangeTeamName={setTeamName}
                 showDemoRivals={showDemoRivals}
                 onToggleDemoRivals={() => setShowDemoRivals((v) => !v)}
-                allFleets={allFleets}
-                nearbyFleets={nearbyFleets}
-                myClientId={clientId}
                 isOnlineSync={isSupabaseConfigured}
                 onLeaveToLobby={handleLeaveToLobby}
                 onOpenTeacherMode={() => setIsTeacherMode(true)}

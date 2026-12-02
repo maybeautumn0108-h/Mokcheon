@@ -76,7 +76,6 @@ export const MISSIONS = [
     goalDockRadiusDeg: 4.0,
     moveScale: 0.42,
     doldrumsMoveScale: 0.45,
-    strictWindFullSail: true,
     initialFood: 140,
     foodCostPerTurn: 15,
     coastalSpeedScale: 0.72,

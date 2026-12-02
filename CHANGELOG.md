@@ -12,7 +12,41 @@
 ## [Unreleased]
 
 ### Planned
-- 코드베이스 리팩토링 (ESLint·ErrorBoundary 도입, 레거시 코드 정리, `App.jsx`·`navigation.js` 모듈 분리)
+- Phase 3~4 리팩토링 (`App.jsx` 커스텀 훅 분리, `navigation.js` 모듈 분리, 멀티플레이/사분의/AI 추가 단위 테스트 보강)
+
+---
+
+## [1.1.0] - 2026-12-02
+
+리팩토링 Phase 1(안전망·CI·버그 예방)과 Phase 2(레거시 제거·일관성 정리)를 완료한 안정화 릴리스입니다.
+
+### Added (추가)
+- **ESLint v9 정적 검사 & CI 연동** (`eslint.config.js`, `package.json`, `.github/workflows/deploy.yml`)
+  - `no-undef`, `no-use-before-define`(TDZ 방지), `no-unused-vars`, `react-hooks/rules-of-hooks` 규칙 적용
+  - `npm run lint` 스크립트 및 GitHub Actions 배포 워크플로우에 린트 단계 추가
+- **전역 React ErrorBoundary 도입** (`src/components/ErrorBoundary.jsx`, `src/main.jsx`)
+  - 예기치 않은 런타임 오류 발생 시 흰 화면 대신 복구 UI(새로고침 / 저장 데이터 초기화) 표시
+- **공통 상수 모듈 및 A4 항해도 생성 스크립트 보관** (`src/config/constants.js`, `scripts/generate-a4-chart.mjs`)
+  - 중복 정의되어 있던 `TEACHER_PIN`을 `src/config/constants.js`로 통합
+  - 행사 A4 희망봉 항해도 HTML 재생성 스크립트를 상대 경로 기반의 재현 가능한 스크립트로 저장소에 추가
+
+### Changed (개선·리팩토링)
+- **탭 컴포넌트 명칭 및 Props 정리** (`src/components/TradeShopTab.jsx`, `src/components/SettingsTab.jsx`, `src/App.jsx`)
+  - 실제 역할에 맞게 `TradeLogTab.jsx` → `TradeShopTab.jsx`, `FleetTab.jsx` → `SettingsTab.jsx`로 개명
+  - `SettingsTab`에 전달되던 미사용 props(`allFleets`, `nearbyFleets`, `myClientId`) 및 `App.jsx`의 미사용 핸들러(`handleResetToWaiting`, `handleClearRoom`) 제거
+- **사분의 태양 적위표 미션 턴 수 연동** (`src/components/QuadrantTab.jsx`, `src/App.jsx`)
+  - 고정 `"30턴 태양 적위(δ) 보정표"` 표기를 현재 미션의 `maxTurns`(15/30/34/40턴)에 맞게 동적으로 표시하도록 개선
+- **항해 종료 모달 및 상태 로그 상한 일원화** (`src/App.jsx`, `src/engine/navigation.js`, `src/engine/interactions.js`)
+  - `handleHoldPosition`, `handleFinishActivity`도 `openEndGameModal`을 공통 사용하도록 통일
+  - `prependLogs` 헬퍼로 `state.logs` 최대 보관 수를 15건(`MAX_LOGS`)으로 제한해 `localStorage`·Supabase 페이로드 비대화 방지
+
+### Fixed (버그 수정)
+- **AI 기항지 탐색 시 미션별 입항 반경 누락 수정** (`src/engine/aiPlayer.js`)
+  - AI의 `findNearbyPort` 호출 3곳에 `missionId`를 전달해 행사 미션 희망봉 커스텀 입항 반경(`goalDockRadiusDeg`)이 정상 적용되도록 수정
+
+### Removed (제거)
+- **폐기된 전속 항해(Full Sail) 및 구 `executeDockTurn` 레거시 코드 완전 제거** (`src/engine/navigation.js`, `src/data/windZones.js`, `src/data/missions.js`, `src/engine/aiPlayer.js`, `src/App.jsx`, `src/engine/navigation.test.js`)
+  - `isFullSail`, `FULL_SAIL_FOOD_COST`, `strictWindFullSail`, 미사용 `executeDockTurn` 함수 및 관련 테스트 정리
 
 ---
 

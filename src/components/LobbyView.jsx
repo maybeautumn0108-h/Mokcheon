@@ -16,8 +16,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { MISSIONS, getMissionById } from '../data/missions.js';
-
-const TEACHER_PIN = (import.meta.env?.VITE_TEACHER_PIN || '1492').trim();
+import { TEACHER_PIN } from '../config/constants.js';
 
 export default function LobbyView({
   roomCode,

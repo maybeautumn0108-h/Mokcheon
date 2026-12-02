@@ -4,6 +4,7 @@
  * 2) Naval Battle (전투하기: Best-of-3 Rock-Paper-Scissors / 가위바위보 3판 2선승)
  */
 import { getTurnInfo } from '../data/calendar.js';
+import { prependLogs } from './navigation.js';
 
 export const RPS_OPTIONS = [
   { id: 'scissors', label: '가위', emoji: '✌️' },
@@ -149,16 +150,18 @@ export function applyTradeToState(state, offer, isInitiator, peerName) {
     ...state,
     gold: nextGold,
     food: nextFood,
-    logs: [
-      {
-        turn: state.activeTurn || state.turn,
-        dateLabel: turnInfo.label,
-        type: 'trade',
-        title: `해상 물자 교환 완료 (${peerName})`,
-        detail: `${labelMap[giveType]} ${giveAmt}${giveType === 'gold' ? 'G' : ''} 제공 ↔ ${labelMap[getType]} ${getAmt}${getType === 'gold' ? 'G' : ''} 수령`,
-      },
-      ...state.logs,
-    ],
+    logs: prependLogs(
+      [
+        {
+          turn: state.activeTurn || state.turn,
+          dateLabel: turnInfo.label,
+          type: 'trade',
+          title: `해상 물자 교환 완료 (${peerName})`,
+          detail: `${labelMap[giveType]} ${giveAmt}${giveType === 'gold' ? 'G' : ''} 제공 ↔ ${labelMap[getType]} ${getAmt}${getType === 'gold' ? 'G' : ''} 수령`,
+        },
+      ],
+      state.logs,
+    ),
   };
 }
 
@@ -173,16 +176,18 @@ export function applyBattleToState(state, isWinner, peerName, payload = BATTLE_S
       ...state,
       gold: state.gold + lootGold,
       food: Math.min(140, state.food + lootFood),
-      logs: [
-        {
-          turn: state.activeTurn || state.turn,
-          dateLabel: turnInfo.label,
-          type: 'battle',
-          title: `해전 승리! (${peerName} 상대로 2선승)`,
-          detail: `전리품 획득: 금화 +${lootGold} G · 식량·식수 +${lootFood}`,
-        },
-        ...state.logs,
-      ],
+      logs: prependLogs(
+        [
+          {
+            turn: state.activeTurn || state.turn,
+            dateLabel: turnInfo.label,
+            type: 'battle',
+            title: `해전 승리! (${peerName} 상대로 2선승)`,
+            detail: `전리품 획득: 금화 +${lootGold} G · 식량·식수 +${lootFood}`,
+          },
+        ],
+        state.logs,
+      ),
     };
   }
 
@@ -192,16 +197,18 @@ export function applyBattleToState(state, isWinner, peerName, payload = BATTLE_S
     ...state,
     gold: state.gold - lostGold,
     hull: nextHull,
-    logs: [
-      {
-        turn: state.activeTurn || state.turn,
-        dateLabel: turnInfo.label,
-        type: 'collision',
-        title: `해전 패배 (${peerName})`,
-        detail: `피해: 금화 -${lostGold} G · 선체 내구도 -${state.hull - nextHull}`,
-      },
-      ...state.logs,
-    ],
+    logs: prependLogs(
+      [
+        {
+          turn: state.activeTurn || state.turn,
+          dateLabel: turnInfo.label,
+          type: 'collision',
+          title: `해전 패배 (${peerName})`,
+          detail: `피해: 금화 -${lostGold} G · 선체 내구도 -${state.hull - nextHull}`,
+        },
+      ],
+      state.logs,
+    ),
   };
 }
 
@@ -212,16 +219,18 @@ export function applyFleeBattleToState(state, peerName) {
   return {
     ...state,
     food: nextFood,
-    logs: [
-      {
-        turn: state.activeTurn || state.turn,
-        dateLabel: turnInfo.label,
-        type: 'sail',
-        title: `전투 회피 (${peerName})`,
-        detail: `전속 회피 기동으로 교전을 피했습니다. (식량·식수 -${state.food - nextFood})`,
-      },
-      ...state.logs,
-    ],
+    logs: prependLogs(
+      [
+        {
+          turn: state.activeTurn || state.turn,
+          dateLabel: turnInfo.label,
+          type: 'sail',
+          title: `전투 회피 (${peerName})`,
+          detail: `전속 회피 기동으로 교전을 피했습니다. (식량·식수 -${state.food - nextFood})`,
+        },
+      ],
+      state.logs,
+    ),
   };
 }
 

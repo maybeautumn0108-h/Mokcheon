@@ -5,7 +5,7 @@ import { evaluateMissionProgress, getMissionById } from '../data/missions.js';
 import { MAX_FOOD } from '../engine/navigation.js';
 import VoyageTrailMap from './VoyageTrailMap.jsx';
 
-export default function TradeLogTab({
+export default function TradeShopTab({
   state,
   onBuySupplies,
   onRepairHull,

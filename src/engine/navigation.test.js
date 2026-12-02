@@ -42,7 +42,7 @@ import {
   runAiSailAndCardStep,
 } from './aiPlayer.js';
 import {
-  SAFE_OFFSHORE_DEG,
+  MAX_LOGS,
   applySituationCardToState,
   b4EuclideanDeg,
   buySpecialty,
@@ -51,7 +51,6 @@ import {
   computePlannedMove,
   createInitialGameState,
   enterPortInActivity,
-  executeDockTurn,
   executeSailTurn,
   findNearbyPort,
   findVisiblePortLandmarks,
@@ -76,23 +75,20 @@ test('All historical ports lie in navigable water (not trapped inside land polyg
   }
 });
 
-test('Wind evaluation matches B4 ruler distances (1cm / 2cm / 3cm / 4cm + 1cm full sail)', () => {
-  const tailwind = evaluateWind(205, 38.7, -9.1, 1, false);
+test('Wind evaluation matches B4 ruler distances (1cm / 2cm / 3cm / 4cm)', () => {
+  const tailwind = evaluateWind(205, 38.7, -9.1, 1);
   assert.equal(tailwind.windClass.id, 'tailwind');
   assert.equal(tailwind.moveCm, 4.0);
 
-  const fullTailwind = evaluateWind(205, 38.7, -9.1, 1, true);
-  assert.equal(fullTailwind.moveCm, 5.0);
-
-  const headwind = evaluateWind(25, 38.7, -9.1, 1, false);
+  const headwind = evaluateWind(25, 38.7, -9.1, 1);
   assert.equal(headwind.windClass.id, 'headwind');
   assert.equal(headwind.moveCm, 1.0);
 
-  const reach = evaluateWind(295, 38.7, -9.1, 1, false);
+  const reach = evaluateWind(295, 38.7, -9.1, 1);
   assert.equal(reach.windClass.id, 'reach');
   assert.equal(reach.moveCm, 3.0);
 
-  const doldrums = evaluateWind(180, 0, -20, 1, false);
+  const doldrums = evaluateWind(180, 0, -20, 1);
   assert.equal(doldrums.windClass.id, 'calm');
   assert.equal(doldrums.moveCm, 2.0);
 });
@@ -114,8 +110,8 @@ test('Sailing East directly into West Africa performs Method A coastal skirting 
   assert.equal(isDirectionImmediatelyBlocked(shortGlide.endLat, shortGlide.endLon, 90), true);
   assert.equal(isDirectionImmediatelyBlocked(shortGlide.endLat, shortGlide.endLon, 270), false);
 
-  // Full sail turn hitting land inflicts 0 hull damage and continues via coastal skirting
-  const initial = { ...createInitialGameState(), lat: 10, lon: -20, headingDeg: 90, isFullSail: true };
+  // Sail turn hitting land inflicts 0 hull damage and continues via coastal skirting
+  const initial = { ...createInitialGameState(), lat: 10, lon: -20, headingDeg: 90 };
   const sailRes = executeSailTurn(initial, () => 0.9);
   assert.equal(sailRes.outcome.collided, true);
   assert.equal(sailRes.outcome.coastalGuided, true);
@@ -165,7 +161,7 @@ test('Departing Lisbon SW sails cleanly into open Atlantic and triggers water sp
   }
 });
 
-test('Docking resets water spoilage and consumes 1 turn', () => {
+test('Docking in activity step resets water spoilage and marks port visited', () => {
   let state = createInitialGameState();
   state = {
     ...state,
@@ -174,12 +170,16 @@ test('Docking resets water spoilage and consumes 1 turn', () => {
     turnsWithoutPort: 7,
     isSpoiled: true,
     hasDepartedLisbon: true,
+    isDocked: false,
+    currentPortId: null,
   };
-  const { nextState, dockedPort } = executeDockTurn(state);
+  const { nextState, dockedPort } = enterPortInActivity(state);
   assert.equal(dockedPort?.id, 'caboverde');
   assert.equal(nextState.turnsWithoutPort, 0);
   assert.equal(nextState.isSpoiled, false);
-  assert.equal(nextState.turn, 2);
+  assert.equal(nextState.isDocked, true);
+  assert.ok(nextState.visitedPorts.includes('caboverde'));
+  assert.ok(nextState.logs.length <= MAX_LOGS);
 });
 
 test('Quadrant math accurately models Northern Polaris and Southern Noon Sun formula', () => {
@@ -930,7 +930,7 @@ test('19. Event mission (mission_event_cape): 15 turns, 2-turn map check, doldru
   );
 
   // Verify 15-turn balance: optimal (~8-9 turns), 1-mistake + resupply recovery (<= 15), forcing doldrums fails
-  const runCapeStrategy = (wps, { isMistakeTurn1 = false, forceDoldrums = false, dockResupply = false } = {}) => {
+  const runCapeStrategy = (wps, { isMistakeTurn1 = false, dockResupply = false } = {}) => {
     let s = createInitialGameState('mission_event_cape');
     let wpIdx = 0;
     for (let t = 1; t <= 15; t++) {
@@ -948,7 +948,7 @@ test('19. Event mission (mission_event_cape): 15 turns, 2-turn map check, doldru
       if (isMistakeTurn1 && t === 1) {
         h = 135;
       }
-      const res = executeSailTurn({ ...s, headingDeg: h, isFullSail: false }, () => 0.9);
+      const res = executeSailTurn({ ...s, headingDeg: h }, () => 0.9);
       s = { ...res.nextState, turnStep: 'activity' };
       if (dockResupply && s.status === 'active') {
         const ep = enterPortInActivity(s);
@@ -965,6 +965,7 @@ test('19. Event mission (mission_event_cape): 15 turns, 2-turn map check, doldru
   const optRes = runCapeStrategy([{ lat: 20, lon: -26 }, { lat: -33, lon: -16 }, { lat: -34.5, lon: 18.5 }]);
   assert.equal(optRes.status, 'returned');
   assert.ok(optRes.turn <= 10, `Expected optimal route <= 10 turns, got ${optRes.turn}`);
+  assert.ok(optRes.logs.length <= MAX_LOGS, `Logs should be capped at ${MAX_LOGS}`);
 
   const mistRes = runCapeStrategy(
     [{ lat: 15.0, lon: -23.6 }, { lat: -33, lon: -16 }, { lat: -34.5, lon: 18.5 }],
@@ -975,7 +976,7 @@ test('19. Event mission (mission_event_cape): 15 turns, 2-turn map check, doldru
 
   const doldrumsRes = runCapeStrategy(
     [{ lat: 3, lon: -5 }, { lat: -10, lon: 8 }, { lat: -34.5, lon: 18.5 }],
-    { forceDoldrums: true, dockResupply: true },
+    { dockResupply: true },
   );
   assert.notEqual(doldrumsRes.status, 'returned', 'Forcing straight through equatorial doldrums must fail');
 });
