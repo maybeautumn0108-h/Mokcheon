@@ -11,8 +11,37 @@
 
 ## [Unreleased]
 
-### Planned
-- Phase 3~4 리팩토링 (`App.jsx` 커스텀 훅 분리, `navigation.js` 모듈 분리, 멀티플레이/사분의/AI 추가 단위 테스트 보강)
+- (다음 업데이트 예정 사항 기록)
+
+---
+
+## [1.2.0] - 2026-12-02
+
+리팩토링 Phase 3(대형 모듈 분리)과 Phase 4(공통 지오 유틸 통합·빌드 경고 제거·UI 스모크 테스트)를 완료한 구조 고도화 릴리스입니다.
+
+### Added (추가)
+- **항해 엔진 도메인 모듈 분리** (`src/engine/collision.js`, `src/engine/economy.js`, `src/engine/radar.js`)
+  - `collision.js`: 육지 판정, 3구간 연안 우회 항해(Method A), 도서 기항지 진입 정지 로직 분리
+  - `economy.js`: 기항지 보급·수리·특산품 거래, 최종 정산·등급 계산(`computeVoyageGrade`), 로그 상한(`prependLogs`) 분리
+  - `radar.js`: 인접 선단 레이더(`getNearbyFleets`), 기항지 탐색(`findNearbyPort`), 수평선 항구 랜드마크 탐지 분리
+- **React 커스텀 훅 3종 분리** (`src/hooks/useRoomSync.js`, `src/hooks/useAiRoomDriver.js`, `src/hooks/useInteractionController.js`)
+  - `useRoomSync`: Supabase Realtime / 로컬 BroadcastChannel 이중 동기화, 동시 턴 배리어, 교사 다중 방 관리 로직 분리
+  - `useAiRoomDriver`: 교사모드 및 호스트 백업용 자율 AI 선단 드라이버(항해·카드·교류 응답·선제 공격) 분리
+  - `useInteractionController`: 선박 간 물자 교환 및 3판 2선승 가위바위보 해전, 솔로 해적 기습 상태머신 분리
+- **공통 지오/투영 유틸 모듈** (`src/utils/geo.js`)
+  - `formatCoord`, `LAND_SVG_POLYGONS`, 날짜변경선(±180°) 분할 `buildTrailSegments` 통합
+- **자동 UI 스모크 테스트 스크립트 & 단위 테스트 보강** (`scripts/smoke-test.mjs`, `package.json`, `src/engine/navigation.test.js`)
+  - `npm run smoke`: 헤드리스 Chrome으로 로비 → 혼자 연습하기 → `조타실 / 사분의 / 교역소 / 설정` 4탭 전환 및 런타임 오류 0건 자동 검증
+  - 단위 테스트 22번 추가(`geo.js` 날짜변경선 분할 및 `prependLogs` 상한 검증)
+
+### Changed (개선·리팩토링)
+- **대형 핵심 파일 경량화** (`src/App.jsx`, `src/engine/navigation.js`)
+  - `App.jsx`: 약 2,380줄 → 약 750줄로 축소 (UI 조합 및 단일 턴 흐름 중심)
+  - `navigation.js`: 약 1,520줄 → 약 475줄의 턴 실행 파사드 + 기존 심볼 100% re-export 유지
+- **교사 관제 지도 날짜변경선 항로 보정 및 빌드 경고 제거** (`src/components/TeacherModeView.jsx`, `src/components/VoyageTrailMap.jsx`, `src/engine/voyageReportCard.js`, `src/App.jsx`)
+  - 교사 관제 지도도 `buildTrailSegments`를 공유해 태평양 횡단 시 지도를 가로지르는 직선 왜곡 방지
+  - `VoyageTrailMap.jsx` static/dynamic import 혼용을 정적 import로 통일해 Vite 프로덕션 빌드 경고 0건 달성
+  - `npm test` 실행 대상을 `node --test src`로 명시해 순수 단위 테스트와 브라우저 스모크 테스트(`npm run smoke`) 분리
 
 ---
 

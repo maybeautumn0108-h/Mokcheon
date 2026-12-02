@@ -57,11 +57,13 @@ import {
   finishActivityTurn,
   getNearbyFleets,
   isDirectionImmediatelyBlocked,
+  prependLogs,
   repairHull,
   resolveMovement,
   rollNativeEncounter,
   sellCargoItem,
 } from './navigation.js';
+import { LAND_SVG_POLYGONS, buildTrailSegments, formatCoord } from '../utils/geo.js';
 
 test('All historical ports lie in navigable water (not trapped inside land polygons)', () => {
   for (const port of PORTS) {
@@ -1072,4 +1074,27 @@ test('21. Settlement calculates navigation grade (8t S, 9t A, 10~11t B, 12+t C, 
     status: 'stranded',
   });
   assert.equal(disaster.grade, 'F');
+});
+
+test('22. Shared geo utils split antimeridian trails cleanly and prependLogs enforces MAX_LOGS cap', () => {
+  assert.equal(formatCoord(38.7, -9.1), '38.7°N, 9.1°W');
+  assert.equal(formatCoord(-34.5, 18.5), '34.5°S, 18.5°E');
+  assert.ok(LAND_SVG_POLYGONS.length > 0);
+
+  const segs = buildTrailSegments([
+    { lat: 10, lon: 170 },
+    { lat: 10, lon: 178 },
+    { lat: 10, lon: -175 },
+    { lat: 10, lon: -165 },
+  ]);
+  assert.equal(segs.length, 2, 'Crossing ±180° should split trail into 2 continuous segments');
+  assert.equal(segs[0].length, 2);
+  assert.equal(segs[1].length, 2);
+
+  let logs = [];
+  for (let i = 1; i <= 25; i++) {
+    logs = prependLogs([{ turn: i, title: `Log ${i}` }], logs);
+  }
+  assert.equal(logs.length, MAX_LOGS);
+  assert.equal(logs[0].turn, 25);
 });

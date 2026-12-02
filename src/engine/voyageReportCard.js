@@ -1,5 +1,6 @@
 import { LAND_POLYGONS } from '../data/worldCoastlines.js';
 import { PORTS, getPortById } from '../data/ports.js';
+import { buildTrailSegments, formatCoord } from '../utils/geo.js';
 
 function drawRoundedRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -25,12 +26,6 @@ function getGradePalette(grade) {
     default:
       return { bg: '#e11d48', border: '#fecdd3', text: '#fff1f2', accent: '#fb7185' };
   }
-}
-
-function formatCoord(lat, lon) {
-  const latStr = lat >= 0 ? `${lat.toFixed(1)}°N` : `${Math.abs(lat).toFixed(1)}°S`;
-  const lonStr = lon >= 0 ? `${lon.toFixed(1)}°E` : `${Math.abs(lon).toFixed(1)}°W`;
-  return `${latStr}, ${lonStr}`;
 }
 
 /**
@@ -229,15 +224,14 @@ export function renderVoyageReportCanvas({ settlement, state, teamName }) {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    trail.forEach((pt, idx) => {
-      const px = toCanvasX(pt.lon);
-      const py = toCanvasY(pt.lat);
-      if (idx === 0 || Math.abs(pt.lon - trail[idx - 1].lon) > 180) {
-        ctx.moveTo(px, py);
-      } else {
-        ctx.lineTo(px, py);
-      }
-    });
+    for (const seg of buildTrailSegments(trail)) {
+      seg.forEach((pt, idx) => {
+        const px = toCanvasX(pt.lon);
+        const py = toCanvasY(pt.lat);
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+    }
     ctx.stroke();
 
     // Start & End markers

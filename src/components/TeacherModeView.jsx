@@ -18,15 +18,11 @@ import {
   Trash2,
   UserX,
 } from 'lucide-react';
-import { LAND_POLYGONS } from '../data/worldCoastlines.js';
 import { PORTS } from '../data/ports.js';
 import { MISSIONS, getMissionById } from '../data/missions.js';
 import { isFleetOffline } from '../engine/fleetSync.js';
 import { AI_LEVELS, AI_PERSONALITIES, MAX_AI_PER_ROOM } from '../engine/aiPlayer.js';
-
-const TEACHER_STATIC_LAND = LAND_POLYGONS.map((poly) =>
-  poly.ring.map(([lon, lat]) => `${lon},${-lat}`).join(' '),
-);
+import { LAND_SVG_POLYGONS, buildTrailSegments } from '../utils/geo.js';
 
 const TeacherStaticMapLayer = React.memo(function TeacherStaticMapLayer() {
   return (
@@ -72,7 +68,7 @@ const TeacherStaticMapLayer = React.memo(function TeacherStaticMapLayer() {
           </g>
         );
       })}
-      {TEACHER_STATIC_LAND.map((pts, idx) => (
+      {LAND_SVG_POLYGONS.map((pts, idx) => (
         <polygon
           key={`land-${idx}`}
           points={pts}
@@ -647,22 +643,21 @@ export default function TeacherModeView({
 
               {mapFleets.map((fleet, idx) => {
                 const color = FLEET_COLORS[idx % FLEET_COLORS.length];
-                const trailPts = (fleet.trail || [])
-                  .map((pt) => `${pt.lon},${-pt.lat}`)
-                  .join(' ');
+                const trailSegs = buildTrailSegments(fleet.trail || []);
                 const offline = isFleetOffline(fleet);
                 return (
                   <g key={`${fleet.roomCode}-${fleet.clientId}`} opacity={offline ? 0.35 : 1}>
-                    {trailPts && (
+                    {trailSegs.map((seg, sIdx) => (
                       <polyline
-                        points={trailPts}
+                        key={`seg-${sIdx}`}
+                        points={seg.map((pt) => `${pt.lon},${-pt.lat}`).join(' ')}
                         fill="none"
                         stroke={color}
                         strokeWidth="0.9"
                         strokeDasharray="1.8 1.2"
                         opacity="0.85"
                       />
-                    )}
+                    ))}
                     <g transform={`translate(${fleet.lon}, ${-fleet.lat})`}>
                       <circle r="3.1" fill={color} opacity="0.28" />
                       <circle r="1.8" fill={color} stroke="#ffffff" strokeWidth="0.55" />

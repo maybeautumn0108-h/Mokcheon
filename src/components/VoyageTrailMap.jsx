@@ -10,26 +10,28 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { LAND_POLYGONS } from '../data/worldCoastlines.js';
 import { PORTS, getPortById } from '../data/ports.js';
 import { getMissionById } from '../data/missions.js';
+import {
+  LAND_SVG_POLYGONS,
+  WORLD_MAP_BOUNDS,
+  buildTrailSegments,
+  formatCoord,
+} from '../utils/geo.js';
 
-const BASE_X = -170;
-const BASE_Y = -75;
-const BASE_W = 340;
-const BASE_H = 140;
+const BASE_X = WORLD_MAP_BOUNDS.minX;
+const BASE_Y = WORLD_MAP_BOUNDS.minY;
+const BASE_W = WORLD_MAP_BOUNDS.width;
+const BASE_H = WORLD_MAP_BOUNDS.height;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 6;
-// Event A4 chart region center (85°W ~ 30°E => cx -27.5, 50°N ~ 40°S => cy -5) at 2.4x zoom
+// Event A4 chart region center (85°W ~ 30°E => cx -27.5, 50°N ~ 40°S => cy -5) at 2.35x zoom
 const A4_EVENT_VIEW = { zoom: 2.35, cx: -27.5, cy: -5 };
-const LAND_POLY_POINTS = LAND_POLYGONS.map((poly) =>
-  poly.ring.map(([lon, lat]) => `${lon},${-lat}`).join(' '),
-);
 
 const StaticContinentsLayer = React.memo(function StaticContinentsLayer() {
   return (
     <g>
-      {LAND_POLY_POINTS.map((pts, idx) => (
+      {LAND_SVG_POLYGONS.map((pts, idx) => (
         <polygon
           key={`land-${idx}`}
           points={pts}
@@ -42,12 +44,6 @@ const StaticContinentsLayer = React.memo(function StaticContinentsLayer() {
     </g>
   );
 });
-
-function formatCoord(lat, lon) {
-  const latStr = lat >= 0 ? `${lat.toFixed(1)}°N` : `${Math.abs(lat).toFixed(1)}°S`;
-  const lonStr = lon >= 0 ? `${lon.toFixed(1)}°E` : `${Math.abs(lon).toFixed(1)}°W`;
-  return `${latStr}, ${lonStr}`;
-}
 
 function clampView(zoom, cx, cy) {
   const z = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
@@ -62,28 +58,6 @@ function clampView(zoom, cx, cy) {
     cx: Math.max(minCx, Math.min(maxCx, cx)),
     cy: Math.max(minCy, Math.min(maxCy, cy)),
   };
-}
-
-/**
- * Split trail into continuous SVG polyline segments so crossing ±180° doesn't draw a line across the map.
- */
-function buildTrailSegments(trail) {
-  if (!trail || trail.length === 0) return [];
-  const segments = [];
-  let current = [trail[0]];
-
-  for (let i = 1; i < trail.length; i++) {
-    const prev = trail[i - 1];
-    const curr = trail[i];
-    if (Math.abs(curr.lon - prev.lon) > 180) {
-      segments.push(current);
-      current = [curr];
-    } else {
-      current.push(curr);
-    }
-  }
-  segments.push(current);
-  return segments;
 }
 
 export default function VoyageTrailMap({
