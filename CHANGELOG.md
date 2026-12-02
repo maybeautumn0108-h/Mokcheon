@@ -41,7 +41,7 @@
 - **교사 관제 지도 날짜변경선 항로 보정 및 빌드 경고 제거** (`src/components/TeacherModeView.jsx`, `src/components/VoyageTrailMap.jsx`, `src/engine/voyageReportCard.js`, `src/App.jsx`)
   - 교사 관제 지도도 `buildTrailSegments`를 공유해 태평양 횡단 시 지도를 가로지르는 직선 왜곡 방지
   - `VoyageTrailMap.jsx` static/dynamic import 혼용을 정적 import로 통일해 Vite 프로덕션 빌드 경고 0건 달성
-  - `npm test` 실행 대상을 `node --test src`로 명시해 순수 단위 테스트와 브라우저 스모크 테스트(`npm run smoke`) 분리
+  - `npm test` 실행 대상을 `node --test src/engine/navigation.test.js`로 명시해 순수 단위 테스트와 브라우저 스모크 테스트(`npm run smoke`) 분리
 
 ---
 
